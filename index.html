@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Majestic RP — Калькулятор распыления донат-инвентаря (XP / MC)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo"><span class="icon-xp"></span></div>
+        <div>
+          <h1>Majestic RP · Калькулятор распыла</h1>
+          <div class="brand-sub">Автоматический подсчёт опыта (XP) и Majestic Coins (MC) по видео или скриншотам</div>
+        </div>
+      </div>
+      <div class="privacy-badge">
+        <span class="privacy-dot"></span>
+        100% локально в браузере · Без нейросетей и серверов
+      </div>
+    </header>
+
+    <!-- Upload Panel -->
+    <section id="uploadPanel" class="panel">
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Загрузить видео или скриншоты">
+        <input id="fileInput" type="file" accept="video/*,image/png,image/jpeg,image/webp" multiple hidden />
+        <div class="drop-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+        </div>
+        <div class="drop-title">Перетащи видео донат-инвентаря сюда</div>
+        <div class="drop-desc">
+          Поддерживаются <strong>.mp4 / .webm / .mov</strong> (рекомендуем 1080p или 1440p) либо серия скриншотов <strong>.png / .jpg</strong>.
+          Файл <strong>никуда не загружается</strong> — вся обработка идёт прямо на твоём ПК.
+        </div>
+        <div class="drop-actions">
+          <button id="pickBtn" type="button" class="btn btn-primary">Выбрать видео или скриншоты</button>
+          <button id="pickScreenshotsBtn" type="button" class="btn">Загрузить несколько скринов</button>
+        </div>
+      </div>
+
+      <details class="tip-box">
+        <summary>Как правильно записать видео за 30 секунд</summary>
+        <ol class="tip-list">
+          <li>Открой в игре <strong>Магазин → Донат-инвентарь</strong> (оставь «Все предметы» или нужный фильтр).</li>
+          <li>Запиши экран в <strong>1080p / 1440p, 30 fps</strong> (OBS, NVIDIA ShadowPlay или Win+G).</li>
+          <li>Плавно пролистай инвентарь колёсиком мыши <strong>от самого верха до самого низа</strong> (30–60 секунд, без резких рывков).</li>
+          <li>Скинь файл в окно выше — скрипт сам склеит ряды без дублей, найдёт кристаллы XP и монеты MC, сгруппирует одинаковые вещи и выдаст таблицу.</li>
+        </ol>
+      </details>
+
+      <div id="errorBox" class="error-banner hidden" style="margin-top: 12px;"></div>
+    </section>
+
+    <!-- Processing Progress -->
+    <section id="progressPanel" class="panel progress-panel hidden">
+      <div class="progress-head">
+        <div id="progressStage" class="progress-stage">Подготовка видео…</div>
+        <div id="progressPct" class="progress-pct tabular">0%</div>
+      </div>
+      <div class="progress-track">
+        <div id="progressBar" class="progress-bar"></div>
+      </div>
+      <div class="progress-meta">
+        <span>Кадров: <strong id="metaFrames" class="tabular">0</strong></span>
+        <span>Рядов: <strong id="metaRows" class="tabular">0</strong></span>
+        <span>Карточек: <strong id="metaCards" class="tabular">0</strong></span>
+        <span>Прошло: <strong id="metaTime" class="tabular">0.0 с</strong></span>
+        <span id="metaGrid"></span>
+      </div>
+    </section>
+
+    <!-- Results Dashboard -->
+    <section id="resultsSection" class="hidden" style="display: flex; flex-direction: column; gap: 14px;">
+
+      <!-- KPI Summary Cards -->
+      <div class="kpi-grid">
+        <div id="kpiXp" class="kpi-card clickable active-xp" title="Показать таблицу опыта (XP)">
+          <div class="kpi-label">
+            <span>Итого в опыте (XP)</span>
+            <span>нажми для фильтра</span>
+          </div>
+          <div class="kpi-value tabular"><span id="totalXpVal">0</span><span class="icon-xp"></span></div>
+          <div id="totalXpCards" class="kpi-sub tabular">0 карточек</div>
+        </div>
+
+        <div class="kpi-card kpi-selected">
+          <div class="kpi-label">
+            <span id="selLabel">Выбрано к распылу</span>
+            <span id="selCountBadge" class="tabular">0 карт.</span>
+          </div>
+          <div class="kpi-value tabular" style="color: #60a5fa;"><span id="selTotalVal">0</span><span id="selIcon" class="icon-xp"></span></div>
+          <div class="kpi-sub">Учитывает галочки в таблице</div>
+        </div>
+
+        <div id="kpiMc" class="kpi-card clickable" title="Переключиться на таблицу Majestic Coins (MC)">
+          <div class="kpi-label">
+            <span>Majestic Coins (MC)</span>
+            <span>переключить</span>
+          </div>
+          <div class="kpi-value tabular"><span id="totalMcVal">0</span><span class="icon-mc">M</span></div>
+          <div id="totalMcCards" class="kpi-sub tabular">0 карточек</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-label">
+            <span>Всего предметов</span>
+            <span id="scanResBadge" class="tabular"></span>
+          </div>
+          <div class="kpi-value tabular" id="totalAllCards">0</div>
+          <div id="totalNoneCards" class="kpi-sub tabular">0 без распыления</div>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="panel controls-panel">
+        <div id="catBar" class="cat-bar"></div>
+        <div class="toolbar">
+          <input id="searchInput" type="text" class="input search-input" placeholder="Поиск: авто, обвес, подарок, анимация, W223…" />
+          <select id="sortSelect" class="select">
+            <option value="total_desc">Сначала макс. сумма</option>
+            <option value="xp_desc">Сначала макс. за 1 шт.</option>
+            <option value="count_desc">Сначала больше карточек</option>
+            <option value="order_asc">По порядку в инвентаре</option>
+            <option value="title_asc">По названию (А–Я)</option>
+          </select>
+          <button id="groupToggleBtn" type="button" class="btn btn-sm btn-toggle active">Группировать мелочёвку и дубли</button>
+          <button id="checkAllBtn" type="button" class="btn btn-sm">Отметить видимые</button>
+          <button id="uncheckAllBtn" type="button" class="btn btn-sm">Снять видимые</button>
+          <button id="exportHtmlBtn" type="button" class="btn btn-sm btn-primary">Скачать HTML-таблицу</button>
+          <button id="exportCsvBtn" type="button" class="btn btn-sm">Скачать CSV</button>
+          <button id="newScanBtn" type="button" class="btn btn-sm">Новое видео</button>
+        </div>
+      </div>
+
+      <!-- Stats strip -->
+      <div class="stats-strip">
+        <div>
+          Показано строк: <strong id="visRows" class="tabular">0</strong> ·
+          карточек: <strong id="visCards" class="tabular">0</strong> ·
+          сумма: <strong id="visTotal" class="tabular">0</strong>
+        </div>
+        <div>Клик по картинке — полная карточка · Двойной клик по названию или цене — ручная правка</div>
+      </div>
+
+      <!-- Main Table -->
+      <div class="table-wrap">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th class="col-check">✓</th>
+                <th class="col-img">Фото</th>
+                <th>Предмет / группа</th>
+                <th class="num-right">Карточек</th>
+                <th class="num-right">За 1 шт.</th>
+                <th class="num-right" style="padding-right: 14px;">Итого</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="footer-note">
+        Примечание: для стаков («5 шт.», «20 шт.», «25 шт.») указана итоговая стоимость всей карточки. Всё считается классическим компьютерным зрением без нейросетей прямо в браузере. Если редкая карточка с необычным фоном распозналась неточно — просто дважды кликни на её название или число.
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Full Card Lightbox Modal -->
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card" id="modalCard">
+      <img id="modalImg" src="" alt="Полная карточка" />
+      <div class="modal-info">
+        <div>
+          <div id="modalTitle" class="modal-title"></div>
+          <div id="modalSub" class="modal-sub"></div>
+        </div>
+        <div id="modalVal" class="modal-val tabular"></div>
+      </div>
+      <button id="modalCloseBtn" type="button" class="btn" style="width: 100%; justify-content: center;">Закрыть</button>
+    </div>
+  </div>
+
+  <!-- Hidden canvas helpers -->
+  <video id="hiddenVideo" muted playsinline preload="auto" class="hidden"></video>
+
+  <script src="templates.js"></script>
+  <script src="cv_engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
